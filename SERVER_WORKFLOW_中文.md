@@ -1,100 +1,77 @@
-# EgoHand Inspector：GitHub 与 StableHand 服务器协作方案
+# 服务器运行说明
 
-> 当前状态：独立评测工具与合成单元测试已可运行。尚未接入真实 StableHand 预测，也未证明任何改进效果。不要将合成结果当作真实科研指标。
+这个仓库只处理已保存的手部预测。StableHand 的推理环境、MANO 模型和原始视频仍在原工程中，不需要复制到这里。
 
-## 1. 组织方式
+## 目录与环境
 
-无需从服务器下载 StableHand、HOT3D、ARCTIC、EgoDex、模型权重或其他大文件。在 StableHand 所在服务器上单独克隆本仓库即可：
+建议把两个工程放在同一个目录：
 
 ```text
-/home/qian/chenyuwen/
-├── stablehand-repro/            # 已有项目：保留原样
-├── stablehand-rgb-deployment/   # 已有 RGB 推理项目：保留原样
-└── EgoHand-Inspector/          # 本仓库：仅评测和可视化
-    ├── inspector.py
-    ├── dashboard.py
-    ├── scripts/
-    ├── tests/
-    └── private_data/          # 服务器本地真实数据，不提交 Git
+workdir/
+├── stablehand-rgb-deployment/
+└── EgoHand-Inspector/
 ```
 
-请以服务器**实际路径**为准；上述目录是建议结构，不代表已经访问了服务器。
-
-## 2. 新 GitHub 仓库准备好以后
-
-在服务器终端执行（把 `<你的仓库地址>` 替换成创建好的仓库链接）：
+EgoHand Inspector 使用独立的 Python 3.11 环境运行统计、绘图和测试。解码时会另行查找能够导入原 `official_mano` 的 Python 环境，不会修改它。
 
 ```bash
-cd /home/qian/chenyuwen
-# 例如：git clone https://github.com/<YOUR_USERNAME>/EgoHand-Inspector.git
-git clone <你的仓库地址>
-cd EgoHand-Inspector
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+cd workdir/EgoHand-Inspector
+conda activate egohand-inspector
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-python scripts/make_demo_data.py
-python inspector.py --pred demo_data/pred.npz --baseline demo_data/baseline.npz --gt demo_data/gt.npz --out analysis
 ```
 
-这些命令只验证工具对**合成数据**的运行情况。
+## 分析现有 StableHand 输出
 
-## 3. 接入 StableHand 的真实结果（关键步骤）
+当前已验证的输入是 `stablehand-rgb-deployment/outputs/unseen_video_v12/`：
 
-从你的现有 `stablehand-repro` / `stablehand-rgb-deployment` **已保存的预测结果**中导出：
+- `stablehand_experimental.npz`：`pred_world`、`proposal`、`proposal_conf`；
+- `wilor_frontend.npz`：`betas`、`timestamps_ms`；
+- `hands_world.npz`：原项目已保存的 16 关节结果；
+- `run_manifest.json`：运行记录、GT 使用情况和尺度状态。
 
-| 内容 | NPZ 键名 | 形状 / 单位 |
-|---|---|---|
-| 两手世界坐标关节 | `joints_world` | `[T, 2, 21, 3]`，米，左右手顺序固定 |
-| 视频帧时间戳 | `timestamp_sec` | `[T]`，严格递增，秒 |
-| 手是否有效 | `valid` | `[T, 2]`，布尔值 |
+执行：
 
-WiLoR baseline 和 StableHand prediction 必须满足**相同的世界坐标系、左右手定义、关节顺序、单位和时间轴**。如果只有相机坐标或 MANO 参数，必须使用已知的相机外参和各自 MANO 解码器正确转换；不要自行估计焦距或用 GT 拟合尺度。原始 GT 只能用于独立评测，不得用于选择或修改输入预测。
+```bash
+python scripts/run_server_pipeline.py
+```
 
-建议保存到：
+如果不是并列目录，可显式指定工程所在的父目录：
+
+```bash
+python scripts/run_server_pipeline.py --server-root /path/to/workdir
+```
+
+流程分为几步：先运行测试，再检查 108 维状态与已保存的 16 关节，随后用原 MANO 解码器对 `pred_world` 和 `proposal` 分别做前向运动学，最后输出逐帧差异和手腕偏移分析。整个过程不调用训练，也不需要 GT。
+
+结果保存在 `private_data/unseen_video_v12_full_pipeline/`：
 
 ```text
-EgoHand-Inspector/private_data/clip-xxxx/
-  pred.npz         # StableHand 冻结模型预测
-  baseline.npz     # WiLoR 基线（同世界坐标 / 同时间轴）
-  gt.npz           # 可选：仅用于后验评测
+state/                    # 108 维状态的平移通道差异
+saved_joints16/           # 已保存 16 关节的轨迹检查
+decoded_16joints.npz      # 重新解码的两组 16 关节
+comparison/               # 逐帧关节差异、图表、报告
+offset_diagnostics/       # 手腕偏移诊断及保存结果一致性
+RUN_STATUS.md             # 流程完成情况与依赖检查记录
 ```
 
-运行：
+如果没有找到兼容的 MANO 环境，会在 `RUN_STATUS.md` 中写明原因。已经完成的初步分析仍然保留。
+
+## 结果怎么理解
+
+当前的 `proposal` 是时序模型的输入，不是 GT。比较两组输出能够说明模型修改了什么，却不能直接说明改得好不好。
+
+该视频的 `metric_scale_verified=false`，所以差异只能使用**原始坐标单位**。不能把它换算成毫米、当作 MPJPE，或把速度变化直接判断成追踪失败。
+
+通用的 `inspector.py` 接受 21 关节世界坐标（米）和严格对应的时间戳；目前真实输出为 16 关节，还没有建立可验证的 21 关节协议。两种入口不要混用。
+
+## 上传代码前
+
+`private_data/`、`analysis/` 和模型权重已加入 `.gitignore`。提交前仍然建议检查：
 
 ```bash
-python inspector.py \
-  --pred private_data/clip-xxxx/pred.npz \
-  --baseline private_data/clip-xxxx/baseline.npz \
-  --gt private_data/clip-xxxx/gt.npz \
-  --out analysis/clip-xxxx
+git status --short
+git diff --stat
 ```
 
-若没有许可使用的 GT，去掉 `--gt` 参数；程序仍可输出检测覆盖率、轨迹速度与异常候选，**不能**凭空计算 MPJPE。
-
-## 4. 公布真实结果之前的核验
-
-1. 先确认数据集、视频、权重、代码和企业资产的许可证与公开许可；默认不公开原始 RGB 视频、标注和可还原的个人敏感数据。
-2. 不把包含私人目录、API token、SSH 私钥、`.env` 的文件加入 Git。
-3. 如果需要公开结果，只导出经授权的汇总表格、指标图、脱敏案例和文字说明；`analysis/` 当前被 `.gitignore` 排除。
-4. 在 README 明确标记真实数据集、片段数量、实验协议、缺失率、模型版本和结果限制；合成示例永远标记 `SYNTHETIC`。
-5. **不要在服务器推送 StableHand 的完整原始项目或大规模数据集。**
-
-## 5. 从服务器更新 GitHub
-
-这里推送的是 `EgoHand-Inspector` 仓库的**自有工具代码和可公开结果**，不是 StableHand 全目录。GitHub 身份验证建议用 SSH key 或 `gh auth login`，不要把 token 粘贴到聊天或代码里。
-
-```bash
-cd /home/qian/chenyuwen/EgoHand-Inspector
-git status
-# 只添加确认可公开的具体文件
-git add README.md inspector.py dashboard.py scripts tests SERVER_WORKFLOW_中文.md
-git commit -m "Document reproducible real-data evaluation workflow"
-git push
-```
-
-> 提示：新建的 GitHub 仓库可先设为 **private** 审核，再改为 public 用于求职作品集；如果创建时是空仓库，需要首次上传代码，然后再在服务器 `git clone`。
-
-## 6. 我们还缺什么？
-
-目前无法直接访问你的 AWS 服务器，也不知道 StableHand 输出文件的实际格式。下一步只需要你在服务器执行**不读取数据、不泄露密码**的目录检查，告诉我已有预测结果文件的路径和字段/shape，即可写一个精确的数据导出适配器。不要发送原始数据、SSH 私钥或凭据。
+不要提交原始 RGB、数据集、私有标注、密钥和 MANO 权重。对外展示真实视频或结果前，先确认相应数据许可。
