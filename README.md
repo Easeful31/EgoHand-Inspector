@@ -245,6 +245,25 @@ python scripts/inspect_stablehand_joints16.py \
 空间变化换算成米、毫米或物理速度。速度较大的帧也不直接等于重建失败。
 
 
+
+### 整合流程：自动选择 MANO 环境
+
+在服务器上直接执行：
+
+```bash
+cd /home/qian/chenyuwen/EgoHand-Inspector
+conda activate egohand-inspector
+python scripts/run_server_pipeline.py
+```
+
+脚本会先运行测试和两项无需 MANO 的真实输出检查，再从 Conda 注册环境和常见位置寻找能够导入原 `official_mano` 的 Python，避免将原环境名称写死。
+
+- 找到可用环境时：继续解码已保存的 108 维预测与输入提案，输出 16 关节差异报告（不是 GT 精度）。
+- 找不到可用环境时：保留已完成的初步结果，在 `private_data/unseen_video_v12_full_pipeline/RUN_STATUS.md` 记录检查过的环境和具体导入错误，不会假装已经生成完整报告。
+- 如果已知原环境，可指定 `--core-python /实际路径/bin/python`。
+
+正常完成后再查看 `private_data/unseen_video_v12_full_pipeline/comparison/REPORT.md`。如果未完成，先查看同目录的 `RUN_STATUS.md`。两种结果均保存在本地忽略目录，不会被 Git 提交。
+
 ## 指标说明
 
 - **MPJPE：** 在同一世界坐标系下计算 21 个对应关节的平均欧氏距离，不做刚体或尺度对齐。
