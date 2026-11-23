@@ -1,31 +1,42 @@
+# Python 和本地环境
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 .venv/
+.ipynb_checkpoints/
+
+# 生成的测试数据与评测报告
+demo_data/
 analysis/
-# Keep your real data and private artifacts out of source control.
-real_*.npz
-*.mp4
-*.zip
-*.mov
 private_data/
-# Model weights, private records and server-local outputs
-.env
-.env.*
-*.pem
-*.key
+outputs/
+logs/
+*.log
+
+# 原始数据、模型和其他不提交的二进制文件
+*.npz
+*.npy
 *.pt
 *.pth
 *.ckpt
 *.safetensors
-*.npy
-*.log
+*.pkl
+*.pickle
+*.rrd
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.zip
+*.pem
+*.key
+.env
+.env.*
 checkpoints/
 weights/
 models/private/
-outputs/
-logs/
 raw_data/
 data/raw/
-.DS_Store
 
-.pytest_cache/
+.DS_Store
