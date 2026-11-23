@@ -167,8 +167,13 @@ def main():
 
     run([sys.executable, "scripts/analyze_decoded_states.py",
          "--decoded", out / "decoded_16joints.npz", "--out", out / "comparison"], repo)
-    save_status(out, "COMPLETED", "预测与输入 proposal 的 16 关节差异报告已生成；不代表重建精度。")
-    print("\n完成：", out / "comparison" / "REPORT.md", flush=True)
+    run([sys.executable, "scripts/diagnose_real_offsets.py",
+         "--decoded", out / "decoded_16joints.npz",
+         "--saved-hands", inputs / "hands_world.npz",
+         "--out", out / "offset_diagnostics"], repo)
+    save_status(out, "COMPLETED", "真实16关节预测差异、手腕偏移分解及原已存关节数值一致性检查完成；不代表重建精度。")
+    print("\n原始预测差异报告：", out / "comparison" / "REPORT.md", flush=True)
+    print("偏移诊断报告：", out / "offset_diagnostics" / "REPORT.md", flush=True)
     print("注：未使用 GT；未验证米制尺度；这些数值不是 MPJPE。")
     return 0
 
