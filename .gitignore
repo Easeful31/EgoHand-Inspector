@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+.venv/
+analysis/
+# Keep your real data and private artifacts out of source control.
+real_*.npz
+*.mp4
+*.zip
+*.mov
+private_data/
+# Model weights, private records and server-local outputs
+.env
+.env.*
+*.pem
+*.key
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.log
+checkpoints/
+weights/
+models/private/
+outputs/
+logs/
+raw_data/
+data/raw/
+.DS_Store
+
+.pytest_cache/
