@@ -262,7 +262,12 @@ python scripts/run_server_pipeline.py
 - 找不到可用环境时：保留已完成的初步结果，在 `private_data/unseen_video_v12_full_pipeline/RUN_STATUS.md` 记录检查过的环境和具体导入错误，不会假装已经生成完整报告。
 - 如果已知原环境，可指定 `--core-python /实际路径/bin/python`。
 
-正常完成后再查看 `private_data/unseen_video_v12_full_pipeline/comparison/REPORT.md`。如果未完成，先查看同目录的 `RUN_STATUS.md`。两种结果均保存在本地忽略目录，不会被 Git 提交。
+正常完成后会生成两份真实数据诊断报告：
+
+- `private_data/unseen_video_v12_full_pipeline/comparison/REPORT.md`：16 关节预测与输入 proposal 的差异。
+- `private_data/unseen_video_v12_full_pipeline/offset_diagnostics/REPORT.md`：分析两组预测的手腕平均偏移、随时间变化的残差，以及与原先保存的 `hands_world.npz` 之间的数值一致性。同时保存 `offset_diagnostics.png` 和逐帧 CSV。
+
+新增偏移诊断只用于区分“接近固定偏移”和“随时间变化的差异”，**不以 GT 拟合对齐、不回写预测、不宣称精度提升**。如果流程未完成，先查看同目录的 `RUN_STATUS.md`。所有真实结果保存在本地忽略目录，不会被 Git 提交。
 
 ## 指标说明
 
