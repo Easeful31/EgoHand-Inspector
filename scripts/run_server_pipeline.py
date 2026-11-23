@@ -5,7 +5,6 @@
 """
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -118,13 +117,14 @@ def save_status(out, stage, info, failures=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--server-root", type=Path, default=Path("/home/qian/chenyuwen"))
+    p.add_argument("--server-root", type=Path, default=None,
+                   help="部署工程与本仓库所在的父目录；默认自动使用仓库父目录")
     p.add_argument("--core-python", type=Path, default=None,
                    help="可选：指定能导入原 official_mano 的 Python；默认自动查找")
     p.add_argument("--skip-tests", action="store_true")
     a = p.parse_args()
     repo = Path(__file__).resolve().parents[1]
-    server_root = a.server_root.expanduser().resolve()
+    server_root = (a.server_root if a.server_root is not None else repo.parent).expanduser().resolve()
     deploy = server_root / "stablehand-rgb-deployment"
     inputs = deploy / "outputs" / "unseen_video_v12"
     out = repo / "private_data" / "unseen_video_v12_full_pipeline"
