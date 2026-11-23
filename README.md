@@ -2,6 +2,34 @@
 
 第一视角双手三维重建的轨迹评测与异常分析工具。
 
+## 一条命令运行服务器真实输出分析
+
+如果你的 StableHand 已经部署在 `/home/qian/chenyuwen/stablehand-rgb-deployment`，
+并且已有 `unseen_video_v12` 的预测文件，可以直接在 **egohand-inspector** 环境里执行：
+
+```bash
+cd /home/qian/chenyuwen/EgoHand-Inspector
+git pull --ff-only
+conda activate egohand-inspector
+python scripts/run_server_pipeline.py
+```
+
+这一条 Python 命令会依次执行：单元测试 → 原始 108 维状态对比 → 已保存的 16 关节轨迹检查 →
+使用原 `stablehand-core` 环境和 `rgb_system._paths()` 加载 `official_mano.fk_frame`，
+按原 `export_motion` 的调用方式解码 `pred_world` 与 `proposal` →
+导出两组预测的 16 关节逐帧差异、图表和 Markdown 报告。
+
+结果保存在 `private_data/unseen_video_v12_full_pipeline/comparison/`，包含
+`REPORT.md`、`summary.json`、`per_frame.csv`、`joint_disagreement.png`。
+其他原始统计在旁边的 `state/` 和 `saved_joints16/` 文件夹。
+全部结果被 `.gitignore` 排除，不会自动提交。
+
+**限制：** 本次 `metric_scale_verified=false`，因此输出全部保留原始坐标单位。
+它比较的是 StableHand 输出与输入 proposal 的差异，**不是 GT 精度对比或 MPJPE**。
+不会凭空把 16 关节补成 21 关节，也不会重新训练、使用 GT 拟合尺度或猜相机焦距。
+若原环境中 `official_mano` 的动态路径或依赖和现有服务器不同，解码阶段会停止并提示报错，
+前面的只读诊断结果仍会保留。
+
 ## 项目简介
 
 我在复现 StableHand 的过程中，需要反复对比 WiLoR 的逐帧结果和时序模型的预测结果。单看整体误差很难知道问题具体出在哪一段视频、哪只手或哪几帧，所以把常用的评测和可视化流程整理成了这个独立项目。
