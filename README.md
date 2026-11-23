@@ -107,3 +107,24 @@ The sample preview is prominently labeled `SYNTHETIC TEST — NOT REAL EVIDENCE`
 The StableHand reconstruction pipeline and large datasets may remain entirely on a remote server. Clone **this independent inspector repository** alongside them, then export only permitted world-space trajectories into locally ignored `private_data/`. Do not duplicate the source pipeline or push dataset/weight artifacts.
 
 See [SERVER_WORKFLOW_中文.md](SERVER_WORKFLOW_中文.md) for a server-side quick start, coordinate-system contract, and publication checklist. The real StableHand integration is **not yet implemented or validated**.
+
+
+## Real StableHand state inspection (no GT, no decoding)
+
+When the existing RGB deployment stores `stablehand_experimental.npz` with
+`pred_world[T,108]` and `proposal[T,108]`, inspect the two translation-state
+channels per hand using:
+
+```bash
+python scripts/inspect_stablehand_states.py \
+  --states ../stablehand-rgb-deployment/outputs/unseen_video_v12/stablehand_experimental.npz \
+  --out private_data/unseen_video_v12_state_audit
+```
+
+This produces `summary.json` and `per_frame.csv` under the ignored
+`private_data/` directory. It computes **raw vector differences**, not
+MPJPE, millimeter errors, reconstruction accuracy, or physical speed.
+The two 54D hand slices and translation-channel offsets are supported by
+the deployment's `output_writer.py`; physical units, transformations, and
+the MANO 16-to-21-joint contract still require verification. No GT, video,
+weight, or private data is read or submitted by this script.
