@@ -195,6 +195,28 @@ python inspector.py \
 
 如果没有合法可用的 GT，就去掉 `--gt`。这种情况下仍能检查有效帧和轨迹变化，但**不能计算 MPJPE**。
 
+
+### 3. 检查已经保存的 16 关节轨迹（无需 MANO 解码）
+
+目前 `unseen_video_v12/hands_world.npz` 已经保存了 `[158,2,16,3]` 的关节数组，
+`wilor_frontend.npz` 也保存了对应的 158 个时间戳。可以先直接检查已有轨迹：
+
+```bash
+python scripts/inspect_stablehand_joints16.py \
+  --hands ../stablehand-rgb-deployment/outputs/unseen_video_v12/hands_world.npz \
+  --frontend ../stablehand-rgb-deployment/outputs/unseen_video_v12/wilor_frontend.npz \
+  --manifest ../stablehand-rgb-deployment/outputs/unseen_video_v12/run_manifest.json \
+  --out private_data/unseen_video_v12_joints16_audit
+```
+
+输出 `summary.json` 和 `per_frame.csv`，包含有效前向运动学输出数量、帧间时间间隔、
+原始坐标单位下的手腕逐帧变化量、变化率和候选复核帧。**这是现有 16 关节结果的轨迹一致性检查，
+不是 21 关节 MPJPE；也不等于 StableHand 相对 WiLoR 的精度比较。**
+
+这段视频的 `run_manifest.json` 明确写有 `metric_scale_verified: false`，脚本不会把
+空间变化换算成米、毫米或物理速度。速度较大的帧也不直接等于重建失败。
+
+
 ## 指标说明
 
 - **MPJPE：** 在同一世界坐标系下计算 21 个对应关节的平均欧氏距离，不做刚体或尺度对齐。
