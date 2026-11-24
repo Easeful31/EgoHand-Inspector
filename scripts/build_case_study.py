@@ -226,7 +226,11 @@ def select_rgb(data, inputs, requested=None):
                 if isinstance(value, str) and value.lower().endswith(
                         (".mp4", ".mov", ".avi", ".mkv")):
                     path = Path(value)
-                    candidates.append(path if path.is_absolute() else inputs / path)
+                    if path.is_absolute():
+                        candidates.append(path)
+                    else:
+                        for base in (inputs, inputs.parents[1], inputs.parents[2]):
+                            candidates.append(base / path)
     messages = []
     for path in candidates:
         if not path.is_file():
@@ -238,27 +242,43 @@ def select_rgb(data, inputs, requested=None):
             continue
         fps_expected = float(1.0 / np.median(np.diff(data["ts"])))
         origin = data["origin_ms"]
-        if info["frames"] != T or abs(info["fps"] - fps_expected) > fps_expected * .015:
+        if info["frames"] < T or abs(info["fps"] - fps_expected) > fps_expected * .015:
             messages.append(f"{path.name}: 视频 {info['frames']} 帧 / {info['fps']:.3f}fps，"
                             f"轨迹 {T} 帧 / {fps_expected:.3f}fps；拒绝自动配对")
             continue
         if origin is None or abs(origin) > (1000 / fps_expected):
             messages.append(f"{path.name}: 时间起点无法核对；拒绝自动配对")
             continue
+        if info["frames"] > T:
+            # 仅在容器时间戳明确标记且从第一帧开始、连续取样时使用较长源视频前T帧。
+            meta_path = inputs / "input_metadata.json"
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                meta = {}
+            if meta.get("timestamp_source") != "container":
+                messages.append(f"{path.name}: 视频比轨迹长，且时间戳来源未获容器确认")
+                continue
+            dt = np.diff(data["ts"])
+            if not np.allclose(dt, 1.0 / info["fps"], rtol=.015, atol=1e-3):
+                messages.append(f"{path.name}: 轨迹不是视频开头连续等间隔帧")
+                continue
+            return path, (f"源视频共{info['frames']}帧；按容器时间戳匹配开头连续"
+                          f"{T}帧，仍需人工确认画面同步")
         return path, "视频帧数、帧率和时间起点检查通过；仍需人工核对逐帧内容"
     return None, ("；".join(messages) if messages else "未找到可核对的原始 RGB 路径")
 
 
-def _combine_rgb(src, pose_video, output):
+def _combine_rgb(src, pose_video, output, frame_count):
     if not shutil.which("ffmpeg"):
         return "未生成：缺少 ffmpeg"
     filt = ("[0:v]scale=800:450:force_original_aspect_ratio=decrease,"
             "pad=800:450:(ow-iw)/2:(oh-ih)/2,setsar=1[a];"
-            "[1:v]scale=800:450,setsar=1[b];[a][b]hstack=inputs=2[v]")
+            "[1:v]scale=800:450,setsar=1[b];[a][b]hstack=inputs=2:shortest=1[v]")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
            "-i", str(src), "-i", str(pose_video), "-filter_complex", filt,
-           "-map", "[v]", "-an", "-frames:v", "100000", "-c:v", "libx264",
-           "-pix_fmt", "yuv420p", "-shortest", str(output)]
+           "-map", "[v]", "-an", "-frames:v", str(frame_count), "-c:v", "libx264",
+           "-pix_fmt", "yuv420p", str(output)]
     try:
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                        timeout=300, check=True)
@@ -288,7 +308,8 @@ def build(decoded, inputs, out, rgb_video=None, skip_video=False):
     pose_mp4_status = "按参数跳过视频编码" if skip_video else _render_mp4(data, out / "pose_comparison.mp4")
     combined_status = "未生成：无可核对的 RGB"
     if rgb is not None and (out / "pose_comparison.mp4").is_file():
-        combined_status = _combine_rgb(rgb, out / "pose_comparison.mp4", out / "rgb_pose_comparison.mp4")
+        combined_status = _combine_rgb(rgb, out / "pose_comparison.mp4",
+                                       out / "rgb_pose_comparison.mp4", len(data["ts"]))
     summary = {
         "frames": len(data["ts"]),
         "duration_sec": float(data["ts"][-1] - data["ts"][0]),
