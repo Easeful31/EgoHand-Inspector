@@ -6,6 +6,7 @@
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -65,11 +66,13 @@ def decode_states(states, confidences, betas, layers, fk_frame):
     return joints, valid
 
 
-def decode(deploy, out):
+def decode(deploy, out, clip='unseen_video_v12'):
     deploy = Path(deploy).expanduser().resolve()
     if not (deploy / 'rgb_system.py').is_file():
         raise FileNotFoundError(f'无法定位原推理项目：{deploy}/rgb_system.py')
-    run = deploy / 'outputs' / 'unseen_video_v12'
+    if clip in ('.', '..') or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}', clip):
+        raise ValueError('clip 只能是 outputs 下的单层目录名')
+    run = deploy / 'outputs' / clip
     states_path = run / 'stablehand_experimental.npz'
     frontend_path = run / 'wilor_frontend.npz'
     manifest_path = run / 'run_manifest.json'
@@ -107,7 +110,7 @@ def decode(deploy, out):
         gt_used_in_original_run=np.array(manifest.get('gt_used', False), dtype=np.bool_),
     )
     info = {
-        'file': str(out), 'frames': int(len(pred)),
+        'file': str(out), 'clip': clip, 'frames': int(len(pred)),
         'pred_valid_per_hand': pred_valid.sum(axis=0).tolist(),
         'proposal_valid_per_hand': proposal_valid.sum(axis=0).tolist(),
         'metric_scale_verified': bool(manifest.get('metric_scale_verified', False)),
@@ -124,8 +127,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--deploy', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--clip', default='unseen_video_v12', help='outputs 下的片段目录名')
     args = parser.parse_args()
-    decode(args.deploy, args.out)
+    decode(args.deploy, args.out, clip=args.clip)
 
 
 if __name__ == '__main__':
