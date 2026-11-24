@@ -7,6 +7,7 @@ RGB只有在视频帧数、帧率和容器时间起点都匹配时才自动拼�
 import argparse
 import csv
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,6 +15,18 @@ from pathlib import Path
 import numpy as np
 
 HANDS = ("left", "right")
+
+def find_ffmpeg():
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        return exe if Path(exe).is_file() else None
+    except (ImportError, OSError, RuntimeError):
+        return None
+
 
 
 def load_decoded(path):
@@ -152,8 +165,10 @@ def _render_mp4(data, path):
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation, FFMpegWriter
 
-    if not shutil.which("ffmpeg"):
-        return "未生成：环境中没有 ffmpeg"
+    binary = find_ffmpeg()
+    if not binary:
+        return "未生成：缺少 ffmpeg，请安装 requirements.txt"
+    matplotlib.rcParams["animation.ffmpeg_path"] = binary
     dt = np.diff(data["ts"])
     median = float(np.median(dt))
     if not np.allclose(dt, median, rtol=.02, atol=1e-5):
@@ -185,7 +200,14 @@ def _render_mp4(data, path):
 
 def _probe_video(path):
     if not shutil.which("ffprobe"):
-        return None, "缺少 ffprobe"
+        try:
+            import imageio_ffmpeg
+            frames, duration = imageio_ffmpeg.count_frames_and_secs(str(path))
+            if frames > 0 and duration > 0:
+                return {"frames": int(frames), "fps": float(frames / duration)}, None
+        except (ImportError, OSError, RuntimeError, ValueError):
+            pass
+        return None, "缺少可靠的视频帧数/帧率探测器"
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0",
                "-count_frames", "-show_entries",
                "stream=nb_read_frames,nb_frames,avg_frame_rate",
@@ -270,12 +292,13 @@ def select_rgb(data, inputs, requested=None):
 
 
 def _combine_rgb(src, pose_video, output, frame_count):
-    if not shutil.which("ffmpeg"):
+    binary = find_ffmpeg()
+    if not binary:
         return "未生成：缺少 ffmpeg"
     filt = ("[0:v]scale=800:450:force_original_aspect_ratio=decrease,"
             "pad=800:450:(ow-iw)/2:(oh-ih)/2,setsar=1[a];"
             "[1:v]scale=800:450,setsar=1[b];[a][b]hstack=inputs=2:shortest=1[v]")
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+    cmd = [binary, "-hide_banner", "-loglevel", "error", "-y",
            "-i", str(src), "-i", str(pose_video), "-filter_complex", filt,
            "-map", "[v]", "-an", "-frames:v", str(frame_count), "-c:v", "libx264",
            "-pix_fmt", "yuv420p", str(output)]
