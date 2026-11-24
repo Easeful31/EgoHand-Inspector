@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from scripts.build_case_study import build, load_decoded, pick_cases, select_rgb
+from scripts.build_case_study import build, load_decoded, pick_cases, select_rgb, _render_mp4, find_ffmpeg
 
 
 class CaseStudyTests(unittest.TestCase):
@@ -70,6 +70,26 @@ class CaseStudyTests(unittest.TestCase):
                 result, reason = select_rgb(data, root, requested=source)
             self.assertEqual(result, source)
             self.assertIn("开头连续", reason)
+
+    def test_real_mp4_writer_with_tiny_pose_sequence(self):
+        if find_ffmpeg() is None:
+            self.skipTest("ffmpeg backend not installed")
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pred = np.zeros((5, 2, 16, 3), np.float32)
+            baseline = pred.copy()
+            pred[:, :, :, 0] = np.arange(5)[:, None, None] * .01
+            decoded = root / "mini.npz"
+            np.savez_compressed(
+                decoded, pred_joints16=pred, proposal_joints16=baseline,
+                pred_valid=np.ones((5, 2), bool), proposal_valid=np.ones((5, 2), bool),
+                timestamp_sec=np.arange(5) / 30., timestamp_origin_ms=0.,
+                metric_scale_verified=False,
+            )
+            mp4 = root / "preview.mp4"
+            status = _render_mp4(load_decoded(decoded), mp4)
+            self.assertTrue(status.startswith("已生成"), status)
+            self.assertGreater(mp4.stat().st_size, 1024)
 
     def test_rejects_wrong_video_frame_count_even_if_video_exists(self):
         with tempfile.TemporaryDirectory() as td:
