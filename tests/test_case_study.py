@@ -101,7 +101,7 @@ class CaseStudyTests(unittest.TestCase):
                        return_value=({"frames": 1800, "fps": 30.0}, None)):
                 result, reason = select_rgb(data, root, requested=path)
             self.assertIsNone(result)
-            self.assertIn("拒绝自动配对", reason)
+            self.assertIn("未获容器确认", reason)
 
 
 if __name__ == "__main__":
