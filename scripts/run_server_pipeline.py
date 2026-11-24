@@ -122,15 +122,23 @@ def main():
     p.add_argument("--core-python", type=Path, default=None,
                    help="可选：指定能导入原 official_mano 的 Python；默认自动查找")
     p.add_argument("--skip-tests", action="store_true")
+    p.add_argument("--skip-video", action="store_true", help="跳过 MP4 编码，仍输出候选帧 PNG")
+    p.add_argument("--rgb-video", type=Path, help="自有且已逐帧对齐的 RGB 文件，可选")
+    p.add_argument("--clip", default="unseen_video_v12", help="StableHand outputs 下的片段目录名")
     a = p.parse_args()
     repo = Path(__file__).resolve().parents[1]
     server_root = (a.server_root if a.server_root is not None else repo.parent).expanduser().resolve()
     deploy = server_root / "stablehand-rgb-deployment"
-    inputs = deploy / "outputs" / "unseen_video_v12"
-    out = repo / "private_data" / "unseen_video_v12_full_pipeline"
+    import re
+    if a.clip in (".", "..") or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", a.clip):
+        p.error("--clip 必须是 outputs 下的单层目录名")
+    inputs = deploy / "outputs" / a.clip
+    out = repo / "private_data" / (a.clip + "_full_pipeline")
 
     if not deploy.is_dir():
         p.error(f"找不到 StableHand 部署目录：{deploy}")
+    if not inputs.is_dir():
+        p.error(f"找不到片段目录：{inputs}")
     if not a.skip_tests:
         run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], repo)
 
@@ -156,7 +164,7 @@ def main():
     print(f"MANO 解码环境：{core}", flush=True)
     try:
         run([core, "scripts/decode_saved_states.py", "--deploy", deploy,
-             "--out", out / "decoded_16joints.npz"], repo)
+             "--clip", a.clip, "--out", out / "decoded_16joints.npz"], repo)
     except subprocess.CalledProcessError as exc:
         reason = (f"MANO 环境导入检查通过，但实际解码失败（退出码 {exc.returncode}）。"
                   "原始状态和已保存 16 关节的分析结果仍然可用；"
@@ -171,9 +179,24 @@ def main():
          "--decoded", out / "decoded_16joints.npz",
          "--saved-hands", inputs / "hands_world.npz",
          "--out", out / "offset_diagnostics"], repo)
-    save_status(out, "COMPLETED", "真实16关节预测差异、手腕偏移分解及原已存关节数值一致性检查完成；不代表重建精度。")
+    case_cmd = [sys.executable, "scripts/build_case_study.py",
+                "--decoded", out / "decoded_16joints.npz",
+                "--inputs", inputs,
+                "--out", out / "case_study"]
+    if a.skip_video:
+        case_cmd.append("--skip-video")
+    if a.rgb_video:
+        case_cmd += ["--rgb-video", a.rgb_video]
+    try:
+        run(case_cmd, repo)
+    except subprocess.CalledProcessError as exc:
+        save_status(out, "PARTIAL_VISUALIZATION_FAILED",
+                    f"16关节对比和偏移报告已完成；案例视频或图表阶段失败（{exc.returncode}）。")
+        return 4
+    save_status(out, "COMPLETED", "16关节对比、偏移诊断、复核候选帧和预览均已处理；不代表重建精度。")
     print("\n原始预测差异报告：", out / "comparison" / "REPORT.md", flush=True)
     print("偏移诊断报告：", out / "offset_diagnostics" / "REPORT.md", flush=True)
+    print("候选复核报告：", out / "case_study" / "CASE_STUDY.md", flush=True)
     print("注：未使用 GT；未验证米制尺度；这些数值不是 MPJPE。")
     return 0
 
