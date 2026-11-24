@@ -57,6 +57,32 @@ EgoHand-Inspector/
 
 `private_data/`、`analysis/` 等本地结果目录不提交到仓库。真实数据、模型权重和 MANO 模型文件也不在这里。
 
+## 批量处理真实片段
+
+在与 StableHand 部署目录并列的位置运行：
+
+```bash
+cd /home/qian/chenyuwen/EgoHand-Inspector
+conda activate egohand-inspector
+python -m pip install -r requirements.txt
+python scripts/complete_project.py
+cat private_data/PROJECT_SUMMARY/INDEX.md
+```
+
+`complete_project.py` 会搜索部署工程中结构完整的已保存输出，运行测试并逐段进行 MANO 解码、16 关节对比、手腕偏移诊断和候选案例筛选。所有结果集中在 `private_data/` 下，不调用推理、训练或 GT，也不上传私有数据。一次默认最多处理 20 个兼容片段，超出的目录会记录为跳过。若某段解码失败，会保留已完成的诊断和具体错误，不会影响其他片段继续运行。
+
+每个成功处理的片段会生成 `comparison/`、`offset_diagnostics/` 和 `case_study/` 三类结果。后者包含：
+
+- `CASE_STUDY.md`：自动选出的复核窗口、具体帧号和时间戳，均标记为待人工复核。
+- `review_cases.csv`、`review_cases.json`：可继续人工填写的复核记录。
+- `C01_*.png` 等图片：两组 16 关节输出的同帧三维对比。
+- `pose_comparison.mp4`：真实预测的三维动画。
+- `rgb_pose_comparison.mp4`：仅在原 RGB 的帧数、帧率、容器时间戳能够支持配对时生成；即使自动配对成功，仍需人工确认同步。
+
+`private_data/PROJECT_SUMMARY/INDEX.md` 会列出处理成功的片段及跳过原因，避免把未处理的数据误写成实验成果。
+
+> 该流程输出的是 StableHand 和输入 proposal 的差异。没有可靠 GT 与米制尺度时，不输出 MPJPE，也不自动认定任何候选帧属于模型失败。
+
 ## 运行
 
 ### 1. 环境安装与基础测试
@@ -151,16 +177,16 @@ python -m pip install -r requirements-dashboard.txt
 streamlit run dashboard.py
 ```
 
-这个页面读取 `inspector.py` 产生的报告和 21 关节 NPZ；目前还没有直接连接到上述真实 16 关节结果。骨架视频也通过 `scripts/render_preview.py` 在通用 21 关节格式下生成。真实 RGB 与 16 关节结果的同步展示仍待接入。
+Streamlit 页面仍读取通用 21 关节评测结果。真实 16 关节数据由 `build_case_study.py` 生成独立 PNG、MP4 和复核清单；RGB 只有通过视频和时间轴检查后才会加入同屏画面。两种格式尚未合并为同一个交互页面。
 
 ## 后续工作
 
 - 核对 `proposal` 与 `pred_world` 的坐标约定，检查较大的手腕偏移是不是参考系或模型输出定义造成的。
-- 将偏移较大的帧与原 RGB 视频对应起来，人工确认具体表现。
-- 在其他真实片段上重复分析，避免只根据一段视频下结论。
+- 人工复核自动筛出的候选窗口，确认 RGB 同步、遮挡与手部运动情况，记录观察结果。
+- 使用批量入口检查其他兼容片段，确认已有单片段观察能否复现。
 - 补充 16/21 关节对应关系及可验证的米制评测协议，再做独立 GT 精度对比。
 
-当前版本以评测和问题排查为主。真实 RGB 同步展示、多片段验证及独立 GT 精度评测尚未完成，因此不将现有预测差异解释为重建精度提升。
+当前版本提供真实 16 关节复核图、轨迹视频和有条件的 RGB 自动拼接。是否成功处理更多片段、RGB 是否实际对齐，需要以服务器本地生成的 INDEX.md 和复核结果为准。独立 GT 精度评测仍未完成，不能将两组预测的差异解释为重建精度提升。
 
 ## 说明
 
