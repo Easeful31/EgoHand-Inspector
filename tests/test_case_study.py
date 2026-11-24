@@ -1,5 +1,6 @@
 import json
 import tempfile
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,6 +56,20 @@ class CaseStudyTests(unittest.TestCase):
             self.assertTrue((out / cases[0]["preview_file"]).is_file())
             self.assertIn("未生成", summary["rgb_pose_video"])
             self.assertNotIn("MPJPE：", (out / "CASE_STUDY.md").read_text(encoding="utf-8"))
+
+    def test_accepts_first_consecutive_frames_of_longer_source_with_container_timestamps(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data = load_decoded(self.make_data(root))
+            source = root / "original.mp4"
+            source.write_bytes(b"test-video-placeholder")
+            (root / "input_metadata.json").write_text(
+                json.dumps({"timestamp_source": "container"}), encoding="utf-8")
+            with patch("scripts.build_case_study._probe_video",
+                       return_value=({"frames": 1800, "fps": 30.0}, None)):
+                result, reason = select_rgb(data, root, requested=source)
+            self.assertEqual(result, source)
+            self.assertIn("开头连续", reason)
 
     def test_rejects_wrong_video_frame_count_even_if_video_exists(self):
         with tempfile.TemporaryDirectory() as td:
