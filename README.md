@@ -7,6 +7,18 @@ EgoHand Inspector 用于检查第一视角手部重建模型的输出。输入�
 
 项目以 StableHand RGB 部署结果为主要接入对象，分析时序模型预测与其输入 proposal 的差异。
 
+## Demo
+
+开盖操作
+
+![Lid operation](docs/demo/lid.gif)
+
+Lego 组装与拆卸
+
+![Lego operation](docs/demo/lego.gif)
+
+以上为真实模型输出的三维关节对比。
+
 ## 主要功能
 
 - **手部参数解码**：通过原 MANO 前向运动学接口，将每帧 108 维双手状态转换为左右手各 16 个三维关节。
