@@ -72,6 +72,16 @@ python scripts/complete_project.py
 
 环境要求、输入协议、单片段运行及输出路径见 [服务器运行说明](SERVER_WORKFLOW_中文.md)。
 
+## 本地演示
+
+已有批量实验结果时，可直接导出包含视频、诊断曲线和候选帧图片的离线网页，不重复运行模型：
+
+```bash
+python scripts/export_demo_bundle.py
+```
+
+生成 `private_data/egohand_demo.zip`，解压后打开 `EgoHand-Inspector-Demo/index.html`。默认仅包含三维对比视频；在数据许可允许且同步已人工检查的情况下，可通过 `--include-rgb` 导出 RGB 拼接预览。
+
 ## 项目结构
 
 ```text
