@@ -121,13 +121,13 @@ streamlit run agent_dashboard.py
 
 ### 统一质检工作台
 
-新增 `inspection_workbench.py`，集成公开 Demo、授权本地视频与候选帧复核、轨迹曲线、离线检索、文本及多模态 Agent、证据与报告导出。默认不读取私有数据；仅允许在本机或可信 SSH 隧道中使用。已由操作者在服务器验证场景切换、视频播放、轨迹曲线、候选帧抽取及三种 Agent 分析模式；报告下载及容器实测仍需单独确认。
+新增 `inspection_workbench.py`，集成公开 Demo、授权本地视频与候选帧复核、轨迹曲线、离线检索、文本及多模态 Agent、证据与报告导出。默认不读取私有数据；仅允许在本机或可信 SSH 隧道中使用。已由操作者在服务器验证场景切换、视频播放、轨迹曲线、候选帧抽取及三种 Agent 分析模式；报告下载仍需单独确认。
 
 ```bash
 streamlit run inspection_workbench.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-详见 [工作台说明](docs/workbench.md)。Docker Compose 默认部署公开工作台及独立 API，详见 [容器运行说明](ADVANCED.md#5-docker)。
+详见 [工作台说明](docs/workbench.md)。Docker Compose 默认部署公开工作台及独立 API，已在真实服务器通过镜像构建、双容器启动、双服务健康检查和关键词检索接口验证。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。
 
 ## 使用方法
 

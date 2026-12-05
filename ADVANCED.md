@@ -77,10 +77,12 @@ docker compose -p egohand-inspector-demo down
 
 默认轻量镜像不含 PyTorch 或 Embedding 权重，支持公开演示和关键词检索；如有授权、资源充足，可使用 INSTALL_EMBEDDING=1 重建两服务，首次向量检索会使用独立命名卷缓存模型（不覆盖宿主机个人缓存，但可能重复下载）。配置真实 API 会带来调用费用及本机端口访问风险，不建议在共享主机公开运行带密钥服务。不要使用全局 prune 或修改 Docker 服务配置。详见 [工作台说明](docs/workbench.md)。
 
+2026-12-05 已完成轻量容器基础联调：构建约70秒，双服务正常启动，健康检查通过，关键词检索返回4条证据。实际测试时 API 使用备用端口18082。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。容器浏览器交互及带真实 Embedding、LLM、VLM 的容器运行未验证。
+
 ## 6. 验证边界
 
 ```bash
 python -m unittest discover -s tests -p test_advanced_agent.py -v
 ```
 
-测试使用确定性假 Embedding、模拟 LLM、合成图像；真实 Qdrant 查询、LangGraph 执行、API 路由和图片构造可被离线检查。它们不等于真实 BGE-M3 检索质量、真实视觉模型准确率或真实模型任务成功率。真实 API、图像对齐、语义检索指标及容器端到端运行需在服务器分别验证。
+测试使用确定性假 Embedding、模拟 LLM、合成图像；真实 Qdrant 查询、LangGraph 执行、API 路由和图片构造可被离线检查。它们不等于真实 BGE-M3 检索质量、真实视觉模型准确率或真实模型任务成功率。真实 API 和小规模语义检索已在宿主机 Conda 环境完成联调，见相关实测记录；图像对齐、诊断准确率及完整 AI 容器运行仍未验证。
