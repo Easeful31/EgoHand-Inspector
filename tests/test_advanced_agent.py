@@ -57,6 +57,55 @@ class AdvancedTests(unittest.TestCase):
         self.assertEqual(client.get("/reports/not-found").status_code, 404)
         self.assertEqual(client.post("/retrieve", json={"query": ""}).status_code, 422)
 
+    def test_multimodal_registry_and_graph(self):
+        from multimodal_agent import MultimodalTools, VISION_TOOLS, VISION_SYSTEM, EXPERIMENTS
+        from graph_agent import run_graph
+        import numpy as np
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clip = root / "private_data" / EXPERIMENTS["lid"]
+            (clip / "case_study").mkdir(parents=True)
+            (clip / "case_study" / "rgb_pose_comparison.mp4").touch()
+            a = np.zeros((12, 2, 16, 3))
+            b = a.copy()
+            b[5:, 0, :, 0] = 0.2
+            valid = np.ones((12, 2), dtype=bool)
+            np.savez(clip / "decoded_16joints.npz", pred_joints16=a, proposal_joints16=b,
+                     pred_valid=valid, proposal_valid=valid,
+                     timestamp_sec=np.arange(12)/30, metric_scale_verified=False)
+            with self.assertRaises(ValueError):
+                MultimodalTools("lid", "test", root=root)
+            calls = []
+            def extract(video, frame, output):
+                self.assertTrue(video.is_relative_to(clip))
+                paths = [output / "rgb.png", output / "pose.png"]
+                for path in paths:
+                    Image.new("RGB", (8, 8)).save(path)
+                return paths
+            def review(question, rgb, pose, decoded, consent=False):
+                self.assertTrue(consent and rgb.is_file() and pose.is_file())
+                calls.append(question)
+                return {"answer": "mock review"}
+            registry = MultimodalTools("lid", "test", root=root, consent=True,
+                                       extract=extract, review=review)
+            candidates = registry.execute("select_candidate_frames", {})["review_candidates"]
+            self.assertTrue(candidates)
+            cid = candidates[0]["case_id"]
+            with self.assertRaises(ValueError):
+                registry.execute("analyze_multimodal", {"case_id": "../../secret"})
+            def chat(messages, tools):
+                self.assertTrue(any(t["function"]["name"] == "analyze_multimodal" for t in tools))
+                if messages[-1]["role"] == "user":
+                    return {"tool_calls": [{"id": "v", "type": "function",
+                        "function": {"name": "analyze_multimodal", "arguments": json.dumps({"case_id": cid})}}]}
+                return {"content": "mock final"}
+            result = run_graph("test", chat=chat, registry=registry, tool_defs=VISION_TOOLS, system=VISION_SYSTEM)
+            self.assertEqual(result["evidence"][0]["answer"], "mock review")
+            self.assertEqual(result["evidence"][0]["alignment"], "same_preview_frame_not_independently_verified")
+            registry.execute("analyze_multimodal", {"case_id": cid})
+            self.assertEqual(len(calls), 1)
+
     def test_vision_message_and_consent(self):
         from PIL import Image
         from vision_review import vision_review

@@ -33,7 +33,17 @@ export EGOHAND_VLM_MODEL="支持图片输入的模型名"
 python vision_review.py "检查候选帧中可能的遮挡" --rgb /path/rgb.png --trajectory /path/joints.png --allow-send-images-and-stats
 ```
 
-使用操作者确认对应的真实 RGB 关键帧和三维关节截图；可选 --decoded 传入已解码 NPZ，把派生统计也纳入证据。明确授权后才会发送图片与派生统计至配置的外部 API。原始数据集授权必须允许该用途。当前实现为独立 VLM 复核入口，不是自动从视频抽帧的 VLM Agent 工具，未独立验证图像时间对齐，不会输出已确认的故障原因。
+使用操作者确认对应的真实 RGB 关键帧和三维关节截图；可选 --decoded 传入已解码 NPZ，把派生统计也纳入证据。明确授权后才会发送图片与派生统计至配置的外部 API。原始数据集授权必须允许该用途。独立 VLM 复核入口仍可使用；未独立验证图像时间对齐，不会输出已确认的故障原因。
+
+### 多模态 LangGraph Agent
+
+`multimodal_agent.py` 将候选筛选、固定实验目录读取、拼接视频抽帧、VLM 调用接入 LangGraph。仅可访问 CLI 显式选择的 lid 或 lego 实验，模型不能指定文件路径；最多尝试两个不同候选，重复成功结果复用。默认不开放私有数据 HTTP 接口。操作者必须确认数据许可允许将候选图像、派生统计与视觉分析结果发送给配置的视觉及文本 API。
+
+```bash
+python multimodal_agent.py "检查开盖实验差异较大的候选帧并分析可能原因" --experiment lid --hybrid --allow-send-images-and-stats
+```
+
+抽帧使用现有 1600×450 RGB/三维拼接视频的零基帧索引，临时图像在调用后删除。即使同一拼接帧，RGB 与三维数据内容仍未独立验证逐帧对齐。自动调度链路需服务器真实联调，离线测试仅使用合成数据和模拟模型。
 
 ## 4. API 服务
 
