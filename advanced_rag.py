@@ -28,17 +28,26 @@ class HybridIndex:
                 "source": d.metadata["source"], "text": d.page_content})
             for i, (d, v) in enumerate(zip(docs, vectors))])
 
+    def dense_search(self, query, limit=4):
+        """Pure cosine retrieval, sharing the same corpus and embedding as hybrid."""
+        if not isinstance(query, str) or not query.strip() or len(query) > 500:
+            raise ValueError("query must contain 1–500 characters")
+        if not 1 <= limit <= 60:
+            raise ValueError("invalid dense limit")
+        with self.lock:
+            points = self.db.query_points("experiments", query=list(self.encode([query])[0]),
+                                          limit=limit).points
+        return [{**p.payload, "cosine_score": p.score} for p in points]
+
     def search(self, query, limit=4):
         if not isinstance(query, str) or not query.strip() or len(query) > 500:
             raise ValueError("query must contain 1–500 characters")
         if not 1 <= limit <= 20:
             raise ValueError("limit must be 1–20")
-        with self.lock:
-            dense = self.db.query_points("experiments", query=list(self.encode([query])[0]),
-                                         limit=limit * 3).points
+        dense = self.dense_search(query, limit * 3)
         lexical = retrieve(query, self.root, limit * 3)
         scores, records = {}, {}
-        for ranking in (lexical, [p.payload for p in dense]):
+        for ranking in (lexical, [{k: v for k, v in p.items() if k != "cosine_score"} for p in dense]):
             for rank, record in enumerate(ranking, 1):
                 key = record["source"]
                 records[key] = dict(record)
@@ -60,10 +69,13 @@ def _load_index():
     return HybridIndex(encode)
 
 
-def hybrid_retrieve(query, limit=4):
+def get_index():
     with _index_lock:
-        index = _load_index()
-    return index.search(query, limit)
+        return _load_index()
+
+
+def hybrid_retrieve(query, limit=4):
+    return get_index().search(query, limit)
 
 
 class HybridTools(InspectionTools):
