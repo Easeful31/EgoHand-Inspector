@@ -7,6 +7,10 @@ EgoHand Inspector 用于检查第一视角手部重建模型的输出。输入�
 
 项目以 StableHand RGB 部署结果为主要接入对象，分析时序模型预测与其输入 proposal 的差异。
 
+## 实验分析 Agent
+
+新增可选的自然语言实验助手：支持公开实验文档检索、LLM Function Calling、多轮工具调用，以及显式授权的本地轨迹统计与复核候选分析。原质检流程保持不变。详见 [Agent 使用与测试说明](AGENT.md)。
+
 ## Demo
 
 开盖操作
