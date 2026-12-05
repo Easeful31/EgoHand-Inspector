@@ -1,0 +1,19 @@
+name: Advanced agent offline checks
+on:
+  push:
+  pull_request:
+jobs:
+  advanced:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-advanced.txt
+      - run: python -m unittest discover -s tests -p test_advanced_agent.py -v
+      - run: python -m compileall -q advanced_rag.py graph_agent.py vision_review.py service_api.py
+      - run: docker compose config --quiet
+      - run: docker build -t egohand-inspector:ci .
+      - run: |
+          docker run --rm egohand-inspector:ci python -c "from service_api import app; print(app.title)"
