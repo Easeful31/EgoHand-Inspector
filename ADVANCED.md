@@ -43,7 +43,7 @@ python vision_review.py "检查候选帧中可能的遮挡" --rgb /path/rgb.png 
 python multimodal_agent.py "检查开盖实验差异较大的候选帧并分析可能原因" --experiment lid --hybrid --allow-send-images-and-stats
 ```
 
-抽帧使用现有 1600×450 RGB/三维拼接视频的零基帧索引，临时图像在调用后删除。即使同一拼接帧，RGB 与三维数据内容仍未独立验证逐帧对齐。自动调度链路需服务器真实联调，离线测试仅使用合成数据和模拟模型。
+抽帧使用现有 1600×450 RGB/三维拼接视频的零基帧索引，临时图像在调用后删除。即使同一拼接帧，RGB 与三维数据内容仍未独立验证逐帧对齐。开盖实验的自动调度链路已在服务器通过一次真实联调，详见 [实测记录](docs/multimodal_regression_2026-12-05.md)。离线测试仅使用合成数据和模拟模型。
 
 ## 4. API 服务
 
