@@ -22,7 +22,7 @@ EgoHand Inspector 以已保存的模型输出为输入，不负责重新训练 S
 4. LangGraph 在模型与工具节点之间调度，限制轮次和复核预算，保留实际调用记录与证据。模型生成的解释与确定性数值计算分开。
 5. 工作台展示报告与可视化结果，供操作者人工复核。
 
-Streamlit 与 FastAPI 均调用同一 Python 模块，二者是并列入口，工作台不是 FastAPI 的 HTTP 客户端。Qdrant 当前为进程内索引；重启会重建，不是独立持久化向量数据库服务。API 报告存储为内存缓存，不是长期数据库。
+Streamlit 与 FastAPI 均调用同一 Python 模块，二者是并列入口，Streamlit 工作台不是 FastAPI 的 HTTP 客户端。新增的独立 HTML/CSS/JavaScript 证据浏览器通过同源 HTTP 请求调用 FastAPI 的 /retrieve，并在浏览器本地解析导出的 JSON；不会上传本地报告。Qdrant 当前为进程内索引；重启会重建，不是独立持久化向量数据库服务。API 报告存储为内存缓存，不是长期数据库。
 
 ## 运行模式
 

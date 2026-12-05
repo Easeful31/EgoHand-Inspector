@@ -12,6 +12,13 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements-advanced.txt
       - run: python -m unittest discover -s tests -p test_advanced_agent.py -v
+      - run: python -m unittest discover -s tests -p test_evidence_browser.py -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test web/report.test.mjs
+      - run: node --input-type=module --check < web/app.js
+      - run: bash -n scripts/smoke_deployment.sh
       - run: python -m compileall -q advanced_rag.py graph_agent.py vision_review.py service_api.py
       - run: docker compose config --quiet
       - run: docker build -t egohand-inspector:ci .

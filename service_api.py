@@ -5,6 +5,7 @@ from threading import Lock
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -99,3 +100,6 @@ def report(report_id: str):
     if result is None:
         raise HTTPException(404, "Report not found or expired")
     return {"report_id": report_id, **result}
+
+
+app.mount('/review', StaticFiles(directory=ROOT / 'web', html=True), name='evidence-browser')
