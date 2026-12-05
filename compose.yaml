@@ -1,0 +1,26 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        INSTALL_EMBEDDING: ${INSTALL_EMBEDDING:-0}
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      EGOHAND_MODEL: ${EGOHAND_MODEL:-}
+      EGOHAND_EMBEDDING_MODEL: ${EGOHAND_EMBEDDING_MODEL:-BAAI/bge-m3}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - model_cache:/cache/huggingface
+  dashboard:
+    build: .
+    command: ["streamlit","run","agent_dashboard.py","--server.address=0.0.0.0","--server.port=8501"]
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      EGOHAND_MODEL: ${EGOHAND_MODEL:-}
+    ports:
+      - "127.0.0.1:8501:8501"
+volumes:
+  model_cache:

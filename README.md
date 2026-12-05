@@ -73,6 +73,10 @@ streamlit run agent_dashboard.py
 
 详见 [Agent 使用与测试说明](AGENT.md)。
 
+## 进阶应用（可选）
+
+新增 BGE-M3 + Qdrant 混合检索、LangGraph 工具调度、本地 FastAPI 服务、Docker Compose，以及独立视觉模型复核入口。所有原始视觉实验与原生 Agent 保留；真实模型与多模态验证需使用授权数据和自备 API。详见 [进阶模块运行说明](ADVANCED.md)。
+
 ## 使用方法
 
 ### 安装
