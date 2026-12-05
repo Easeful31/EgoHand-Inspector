@@ -13,18 +13,19 @@ class State(TypedDict):
     answer: str
 
 
-def run_graph(question, chat=api_chat, registry=None, max_rounds=6):
+def run_graph(question, chat=api_chat, registry=None, max_rounds=6, tool_defs=None, system=SYSTEM):
     from langgraph.graph import StateGraph, START, END
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise ValueError("invalid question")
     if not 1 <= max_rounds <= 10:
         raise ValueError("invalid round limit")
     registry = registry if registry is not None else InspectionTools()
+    tool_defs = TOOLS if tool_defs is None else tool_defs
 
     def model(state):
         if state["rounds"] >= max_rounds:
             raise RuntimeError("agent reached its round limit")
-        reply = chat(state["messages"], TOOLS)
+        reply = chat(state["messages"], tool_defs)
         calls = reply.get("tool_calls") or []
         if len(calls) > 8:
             raise RuntimeError("too many tool calls")
@@ -51,8 +52,8 @@ def run_graph(question, chat=api_chat, registry=None, max_rounds=6):
                 if name == "search_experiment_docs":
                     for hit in result["hits"]:
                         add_evidence(evidence, hit)
-                elif name == "inspect_local_clip":
-                    evidence.append(result)
+                elif "source" in result:
+                    add_evidence(evidence, result)
             messages.append({"role": "tool", "tool_call_id": call["id"],
                              "content": json.dumps(result, ensure_ascii=False, allow_nan=False)})
         return {"messages": messages, "trace": trace, "evidence": evidence}
@@ -64,7 +65,7 @@ def run_graph(question, chat=api_chat, registry=None, max_rounds=6):
     graph.add_conditional_edges("model", lambda s: "finish" if s["answer"] else "tools",
                                 {"finish": END, "tools": "tools"})
     graph.add_edge("tools", "model")
-    result = graph.compile().invoke({"messages": [{"role": "system", "content": SYSTEM},
+    result = graph.compile().invoke({"messages": [{"role": "system", "content": system},
         {"role": "user", "content": question}], "trace": [], "evidence": [], "rounds": 0, "answer": ""},
         config={"recursion_limit": max_rounds * 2 + 3})
     return {"answer": result["answer"], "tool_trace": result["trace"],
