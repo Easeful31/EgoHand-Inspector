@@ -106,7 +106,28 @@ streamlit run agent_dashboard.py
 
 以上为同一问题在真实 API 中各执行一次的前后对比，不代表全知识库平均性能，也不等同于 Token 消耗或延迟降幅。详细记录、代码版本及复现方式见 [RAG 回归实测记录](docs/rag_regression_2026-12-05.md)。
 
-新增 [三种检索策略对照评估](docs/retrieval_benchmark.md)，通过15道固定领域问题比较关键词、纯向量和混合检索；真实 BGE-M3 指标待服务器运行后记录。
+### 检索策略对照评估
+
+在15道领域问题、56个文档片段上完成 BGE-M3 真实检索测试（Top-4）。
+
+| 指标 | 关键词 | 纯向量 | 混合检索 |
+| --- | ---: | ---: | ---: |
+| Hit@4 | 66.67% | 80.00% | 80.00% |
+| Recall@4 | 55.56% | 66.67% | 68.89% |
+| MRR@4 | 0.4389 | 0.5167 | 0.6111 |
+| 证据组召回率 | 63.33% | 80.00% | 76.67% |
+
+混合检索相较关键词检索的 Hit@4、Recall@4、MRR@4 分别相对提升20%、24%、39.24%；相较纯向量检索的 MRR@4 提升18.28%，但证据组召回率略低。详见 [检索策略对照评估](docs/retrieval_benchmark.md)。以上为特定历史语料上的小规模测试，不代表通用检索性能。
+
+### 统一质检工作台
+
+新增 `inspection_workbench.py`，集成公开 Demo、授权本地视频与候选帧复核、轨迹曲线、离线检索、文本及多模态 Agent、证据与报告导出。默认不读取私有数据；仅允许在本机或可信 SSH 隧道中使用。前端真实联调待完成。
+
+```bash
+streamlit run inspection_workbench.py --server.address 127.0.0.1 --server.port 8502
+```
+
+详见 [工作台说明](docs/workbench.md)。
 
 ## 使用方法
 
@@ -154,6 +175,11 @@ python -m unittest discover -s tests -v
 inspector.py                       通用 21 关节评测
 dashboard.py                       评测结果查看
 agent_dashboard.py                 视觉 Demo 与实验助手交互界面
+inspection_workbench.py            统一质检工作台
+workbench_core.py                   工作台本地数据与 Agent 调度
+multimodal_agent.py                 多模态工具调度
+advanced_rag.py                     向量与混合检索
+evaluate_retrieval_strategies.py    检索策略对照评估
 inspection_agent.py                只读 Agent 与工具调用
 evaluate_agent_retrieval.py         离线检索回归评估
 scripts/
