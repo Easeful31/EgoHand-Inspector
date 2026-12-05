@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from inspection_agent import InspectionTools, retrieve, run_agent
+from inspection_agent import InspectionTools, retrieve, run_agent, document_chunks, add_evidence
 
 
 def call(name, args, ident="1"):
@@ -18,6 +18,23 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(hits)
         self.assertTrue(all(":L" in h["source"] for h in hits))
         self.assertTrue(any("手腕" in h["text"] for h in hits))
+
+    def test_table_and_alias_preserved(self):
+        chunks = list(document_chunks())
+        matching = [c for c in chunks if c["source"].startswith("EXPERIMENTS.md:")
+                    and "0.429586" in c["text"]]
+        self.assertTrue(matching)
+        for c in matching:
+            self.assertIn("0.045383", c["text"])
+            self.assertIn("手腕差异均值", c["text"])
+            self.assertIn("Lego", c["text"])
+
+    def test_evidence_dedup_by_source(self):
+        evidence = []
+        add_evidence(evidence, {"source": "x:L1-L2", "text": "example", "rrf_score": 0.01})
+        add_evidence(evidence, {"source": "x:L1-L2", "text": "example", "rrf_score": 0.03})
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual(evidence[0]["rrf_score"], 0.03)
 
     def test_tool_round_trip(self):
         seen = []

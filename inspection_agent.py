@@ -34,23 +34,51 @@ def tokens(value):
     return out
 
 
+def document_chunks(root=ROOT):
+    """Use identical source ranges for lexical and dense indexes.
+    Expand a window that intersects a Markdown table to include all table rows.
+    """
+    for doc in DOCS:
+        lines = (root / doc).read_text(encoding="utf-8").splitlines()
+        seen = set()
+        def is_table(index):
+            return 0 <= index < len(lines) and lines[index].strip().startswith("|")
+        for start in range(0, len(lines), 6):
+            end = min(start + 8, len(lines))
+            while start > 0 and is_table(start) and is_table(start - 1):
+                start -= 1
+            while end < len(lines) and is_table(end - 1) and is_table(end):
+                end += 1
+            if (start, end) in seen:
+                continue
+            seen.add((start, end))
+            excerpt = "\n".join(lines[start:end])
+            if excerpt.strip():
+                yield {"source": f"{doc}:L{start+1}-L{end}", "text": excerpt}
+
+
+def add_evidence(evidence, hit):
+    """A changing ranking score is not a different source."""
+    for i, existing in enumerate(evidence):
+        if existing.get("source") == hit.get("source"):
+            if hit.get("rrf_score", 0) > existing.get("rrf_score", 0):
+                evidence[i] = hit
+            return
+    evidence.append(hit)
+
+
 def retrieve(query, root=ROOT, limit=4):
     """Small lexical retrieval baseline, with auditable source line ranges."""
     if not isinstance(query, str) or not query.strip() or len(query) > 500:
         raise ValueError("query must contain 1–500 characters")
     terms = tokens(query)
     hits = []
-    for doc in DOCS:
-        lines = (root / doc).read_text(encoding="utf-8").splitlines()
-        for start in range(0, len(lines), 6):
-            end = min(start + 8, len(lines))
-            excerpt = "\n".join(lines[start:end])
-            overlap = terms & tokens(excerpt)
-            if overlap:
-                hits.append((len(overlap), doc, start, end, excerpt))
-    hits.sort(key=lambda x: (-x[0], x[1], x[2]))
-    return [{"source": f"{doc}:L{start+1}-L{end}", "text": excerpt}
-            for _, doc, start, end, excerpt in hits[:limit]]
+    for record in document_chunks(root):
+        overlap = terms & tokens(record["text"])
+        if overlap:
+            hits.append((len(overlap), record))
+    hits.sort(key=lambda x: (-x[0], x[1]["source"]))
+    return [record for _, record in hits[:limit]]
 
 
 def clean_json(value):
@@ -138,8 +166,7 @@ def run_agent(question, chat, registry, max_rounds=6):
             if "error" not in result:
                 if name == "search_experiment_docs":
                     for hit in result["hits"]:
-                        if hit not in evidence:
-                            evidence.append(hit)
+                        add_evidence(evidence, hit)
                 elif name == "inspect_local_clip":
                     evidence.append({"source": result["source"], "summary": result["summary"],
                                      "review_candidates": result["review_candidates"]})

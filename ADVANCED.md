@@ -9,7 +9,7 @@ python -m pip install -r requirements-embedding.txt
 python -c 'from advanced_rag import hybrid_retrieve; import json; print(json.dumps(hybrid_retrieve("双手整体位置变化"), ensure_ascii=False, indent=2))'
 ```
 
-第一次运行会从模型仓库下载 BAAI/bge-m3（需要网络、磁盘、内存），默认 CPU，可用 EGOHAND_EMBEDDING_MODEL 和 EGOHAND_EMBEDDING_DEVICE 配置。文档保持原有行范围切分，使用 LangChain Document 表示、SentenceTransformer 编码、Qdrant 内存索引，结合原关键词检索进行 RRF 排名融合。进程重启重建索引；模型权重由 Hugging Face 缓存。未实现持久化服务或外部向量库集群。不要用私有数据做未经许可的索引或上传。
+第一次运行会从模型仓库下载 BAAI/bge-m3（需要网络、磁盘、内存），默认 CPU，可用 EGOHAND_EMBEDDING_MODEL 和 EGOHAND_EMBEDDING_DEVICE 配置。文档采用保留完整 Markdown 表格的行范围切分，统一实验别名并按来源去重，使用 LangChain Document 表示、SentenceTransformer 编码、Qdrant 内存索引，结合原关键词检索进行 RRF 排名融合。进程重启重建索引；模型权重由 Hugging Face 缓存。未实现持久化服务或外部向量库集群。不要用私有数据做未经许可的索引或上传。
 
 ## 2. LangGraph
 
