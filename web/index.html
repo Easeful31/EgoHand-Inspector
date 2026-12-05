@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EgoHand · 实验证据</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><span>EgoHand Inspector</span><h1>实验证据浏览器</h1><p id="health" role="status">连接 API…</p></header>
+<main>
+<section>
+<h2>实验文档检索</h2>
+<form id="search">
+<label for="query">问题或关键词</label>
+<div class="row"><input id="query" maxlength="500" required value="开盖 Lego 手腕偏移">
+<select id="mode" aria-label="检索方式"><option value="lexical">关键词</option><option value="hybrid">混合检索</option></select>
+<button id="submit">检索</button></div>
+</form>
+<p class="hint">关键词检索无需 API 密钥；混合检索需服务器安装向量模型。</p>
+</section>
+<section>
+<h2>查看已有报告</h2>
+<label for="file">选择工作台导出的 JSON（仅在浏览器本地解析，不上传）</label>
+<input id="file" type="file" accept=".json,application/json">
+</section>
+<p id="message" role="status"></p>
+<section id="result" hidden>
+<div class="heading"><h2 id="title">结果</h2><button id="save">保存 JSON</button></div>
+<p id="summary" class="hint"></p>
+<pre id="answer" hidden></pre>
+<h3>来源与证据</h3>
+<label for="filter">筛选来源或内容</label>
+<input id="filter" type="search">
+<div id="evidence"></div>
+<div id="trace-box" hidden><h3>工具调用记录</h3><div id="trace"></div></div>
+</section>
+</main>
+<footer>原始坐标单位 · 非 GT 误差 · 候选位置仍需人工复核</footer>
+<script type="module" src="./app.js"></script>
+</body></html>
