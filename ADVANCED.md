@@ -63,15 +63,19 @@ curl -s http://127.0.0.1:8000/retrieve -H 'Content-Type: application/json' -d '{
 
 ## 5. Docker
 
-需事先安装 Docker 和 Compose；使用 shell 中已有的 API 环境变量，不要把密钥写进仓库。
+默认以公开演示模式部署新版工作台和独立 FastAPI；不挂载私有实验，不重新运行 StableHand。共享服务器须先获得资源使用许可。首次测试建议不传入 API 密钥，使用单独 Compose 项目名与端口：
 
 ```bash
-docker compose up --build
-# 若需要容器内真实 BGE-M3，先构建带 CPU Torch 的 API 镜像：
-INSTALL_EMBEDDING=1 docker compose up --build
+OPENAI_API_KEY= EGOHAND_MODEL= INSTALL_EMBEDDING=0 docker compose -p egohand-inspector-demo up --build -d
+docker compose -p egohand-inspector-demo ps
+curl -fsS http://127.0.0.1:18080/health
+curl -fsS http://127.0.0.1:18502/_stcore/health
+docker compose -p egohand-inspector-demo down
 ```
 
-API 和原有 Streamlit 页面端口仅绑定宿主机 127.0.0.1。现有 dashboard 仍直接运行原生 Agent，而非 FastAPI 客户端；高级 API 通过 Swagger 或 curl 使用。默认镜像不含 Embedding 权重或 PyTorch；启用后首次向量检索下载权重到命名卷。StableHand GPU 环境和私有数据继续在宿主机独立保留。
+宿主机端口默认 18080（API）、18502（工作台），可通过 EGOHAND_API_PORT、EGOHAND_WORKBENCH_PORT 修改。两者只绑定 127.0.0.1，仍非认证服务，其他宿主机用户可能访问。容器内工作台直接调用 Python 模块，不是 FastAPI 客户端。
+
+默认轻量镜像不含 PyTorch 或 Embedding 权重，支持公开演示和关键词检索；如有授权、资源充足，可使用 INSTALL_EMBEDDING=1 重建两服务，首次向量检索会使用独立命名卷缓存模型（不覆盖宿主机个人缓存，但可能重复下载）。配置真实 API 会带来调用费用及本机端口访问风险，不建议在共享主机公开运行带密钥服务。不要使用全局 prune 或修改 Docker 服务配置。详见 [工作台说明](docs/workbench.md)。
 
 ## 6. 验证边界
 

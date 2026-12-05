@@ -1,5 +1,6 @@
 services:
   api:
+    image: egohand-inspector-local:latest
     build:
       context: .
       args:
@@ -10,17 +11,26 @@ services:
       EGOHAND_MODEL: ${EGOHAND_MODEL:-}
       EGOHAND_EMBEDDING_MODEL: ${EGOHAND_EMBEDDING_MODEL:-BAAI/bge-m3}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${EGOHAND_API_PORT:-18080}:8000"
     volumes:
       - model_cache:/cache/huggingface
   dashboard:
-    build: .
-    command: ["streamlit","run","agent_dashboard.py","--server.address=0.0.0.0","--server.port=8501"]
+    image: egohand-inspector-local:latest
+    build:
+      context: .
+      args:
+        INSTALL_EMBEDDING: ${INSTALL_EMBEDDING:-0}
+    command: ["streamlit","run","inspection_workbench.py","--server.address=0.0.0.0","--server.port=8502","--server.headless=true"]
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       EGOHAND_MODEL: ${EGOHAND_MODEL:-}
+      EGOHAND_EMBEDDING_MODEL: ${EGOHAND_EMBEDDING_MODEL:-BAAI/bge-m3}
+      EGOHAND_ENABLE_PRIVATE_WORKBENCH: "0"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
     ports:
-      - "127.0.0.1:8501:8501"
+      - "127.0.0.1:${EGOHAND_WORKBENCH_PORT:-18502}:8502"
+    volumes:
+      - model_cache:/cache/huggingface
 volumes:
   model_cache:
