@@ -7,6 +7,21 @@ import streamlit as st
 from inspection_agent import ROOT
 from workbench_core import private_enabled, clip_artifact, local_analysis, analyze_question
 
+# Public summaries from EXPERIMENTS.md and the recorded multimodal runs.
+# These are saved experimental observations, not live analyses or GT errors.
+PUBLIC_SUMMARIES = {
+    "lid": {"name": "开盖操作", "frames": 288, "valid": [279, 283],
+            "wrist": [0.429586, 0.392855], "residual": [0.137624, 0.127593],
+            "cases": [("C01", "左", 164, "手腕偏移变化"),
+                      ("C02", "左", 239, "手腕偏移残差"),
+                      ("C03", "右", 79, "关节预测差异")]},
+    "lego": {"name": "Lego 组装与拆卸", "frames": 158, "valid": [158, 158],
+             "wrist": [0.431961, 0.406158], "residual": [0.026246, 0.045383],
+             "cases": [("C01", "右", 100, "手腕偏移变化"),
+                       ("C02", "右", 155, "手腕偏移残差"),
+                       ("C03", "左", 72, "关节预测差异")]},
+}
+
 st.set_page_config(page_title="EgoHand Inspector | 质检工作台", page_icon="🔎", layout="wide")
 st.title("EgoHand Inspector")
 st.caption("第一视角双手三维轨迹 · 数据质检工作台")
@@ -25,10 +40,32 @@ for c, label, value in zip(cols, ["真实场景", "处理帧数", "共同有效�
     c.metric(label, value)
 overview, assistant, benchmark = st.tabs(["视觉质检", "实验分析 Agent", "检索评估"])
 with overview:
-    st.subheader("真实模型输出")
+    selected_summary = PUBLIC_SUMMARIES[experiment]
+    st.subheader(selected_summary["name"] + " · 轨迹质检")
+    a, b, c = st.columns(3)
+    a.metric("当前片段帧数", selected_summary["frames"])
+    b.metric("共同有效手-帧", sum(selected_summary["valid"]))
+    c.metric("待人工复核位置", len(selected_summary["cases"]))
     if not private:
-        st.image(str(ROOT / "docs" / "demo" / f"{experiment}.gif"), use_container_width=True)
-        st.caption("公开三维关节 Demo。私有视频、NPZ 和候选截图默认不加载。")
+        preview_col, detail_col = st.columns([3, 2], gap="large")
+        with preview_col:
+            st.markdown("#### 三维关节对比")
+            st.image(str(ROOT / "docs" / "demo" / f"{experiment}.gif"), use_container_width=True)
+            st.caption("橙色：Proposal；蓝色：StableHand。公开 GIF 来自真实保存预测。")
+        with detail_col:
+            st.markdown("#### 手腕偏移统计")
+            st.dataframe([{"手": hand, "平均差异": round(selected_summary["wrist"][i], 4),
+                           "去均值残差": round(selected_summary["residual"][i], 4),
+                           "有效帧": selected_summary["valid"][i]}
+                          for i, hand in enumerate(["左手", "右手"])],
+                         use_container_width=True, hide_index=True)
+            st.caption("原始坐标单位，非 GT 误差。统计来自已保存的真实实验。")
+            st.markdown("#### 候选复核位置")
+            st.dataframe([{"候选": cid, "手": hand, "帧": frame, "规则": rule}
+                          for cid, hand, frame, rule in selected_summary["cases"]],
+                         use_container_width=True, hide_index=True)
+            st.caption("零基帧索引。全部待人工复核；不同规则的分数不可直接比较。")
+        st.info("公开演示模式不加载私有视频、NPZ 或截图。可在实验分析 Agent 中使用公开文档检索。")
     else:
         try:
             stats, wrist = local_analysis(experiment)
