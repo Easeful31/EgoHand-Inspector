@@ -30,6 +30,8 @@ class AgentTests(unittest.TestCase):
             return {"role": "assistant", "content": "模拟回答"}
         result = run_agent("请分析手腕偏移", fake_chat, InspectionTools())
         self.assertEqual(result["answer"], "模拟回答")
+        self.assertEqual(result["evidence_status"], "retrieved")
+        self.assertTrue(result["evidence"])
         self.assertEqual(result["tool_trace"], [{"tool": "search_experiment_docs", "ok": True}])
 
     def test_invalid_tool(self):
@@ -40,6 +42,7 @@ class AgentTests(unittest.TestCase):
             return {"content": "无法执行"}
         result = run_agent("测试", fake_chat, InspectionTools())
         self.assertFalse(result["tool_trace"][0]["ok"])
+        self.assertEqual(result["evidence_status"], "no_successful_evidence")
 
     def test_local_disabled_and_path_injection(self):
         registry = InspectionTools()

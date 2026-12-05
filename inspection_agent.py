@@ -112,6 +112,7 @@ def run_agent(question, chat, registry, max_rounds=6):
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": question}]
     trace = []
+    evidence = []
     for _ in range(max_rounds):
         reply = chat(messages, TOOLS)
         calls = reply.get("tool_calls") or []
@@ -119,7 +120,8 @@ def run_agent(question, chat, registry, max_rounds=6):
             content = reply.get("content")
             if not isinstance(content, str) or not content.strip():
                 raise RuntimeError("model returned no answer")
-            return {"answer": content, "tool_trace": trace}
+            return {"answer": content, "tool_trace": trace, "evidence": evidence,
+                    "evidence_status": "retrieved" if evidence else "no_successful_evidence"}
         if len(calls) > 8:
             raise RuntimeError("too many tool calls in one round")
         messages.append({"role": "assistant", "content": reply.get("content"),
@@ -133,6 +135,14 @@ def run_agent(question, chat, registry, max_rounds=6):
                 result = registry.execute(name, json.loads(raw))
             except (ValueError, TypeError, KeyError, OSError, ImportError):
                 result = {"error": "Tool execution failed: invalid arguments, input or unavailable dependencies."}
+            if "error" not in result:
+                if name == "search_experiment_docs":
+                    for hit in result["hits"]:
+                        if hit not in evidence:
+                            evidence.append(hit)
+                elif name == "inspect_local_clip":
+                    evidence.append({"source": result["source"], "summary": result["summary"],
+                                     "review_candidates": result["review_candidates"]})
             trace.append({"tool": name, "ok": "error" not in result})
             messages.append({"role": "tool", "tool_call_id": call["id"],
                              "content": json.dumps(result, ensure_ascii=False, allow_nan=False)})

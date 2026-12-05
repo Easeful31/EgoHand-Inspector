@@ -7,10 +7,6 @@ EgoHand Inspector 用于检查第一视角手部重建模型的输出。输入�
 
 项目以 StableHand RGB 部署结果为主要接入对象，分析时序模型预测与其输入 proposal 的差异。
 
-## 实验分析 Agent
-
-新增可选的自然语言实验助手：支持公开实验文档检索、LLM Function Calling、多轮工具调用，以及显式授权的本地轨迹统计与复核候选分析。原质检流程保持不变。详见 [Agent 使用与测试说明](AGENT.md)。
-
 ## Demo
 
 开盖操作
@@ -59,6 +55,24 @@ Lego 片段中，两组轨迹之间的偏移更接近固定平移；开盖片段
 
 上述数值使用原始坐标单位，表示 StableHand 与输入 proposal 的差异，并非 GT 误差。详细统计见 [EXPERIMENTS.md](EXPERIMENTS.md)。
 
+## 实验分析 Agent
+
+在原有计算机视觉质检流程上增加自然语言交互：用户可以查询实验记录，调用已有的轨迹统计及候选帧分析工具，并查看引用证据和工具执行记录。
+
+- **视觉层**：保留第一视角 RGB 配对预览、MANO 三维关节解码、双手时序轨迹与模型差异分析。
+- **应用层**：通过 LLM API、Function Calling 和有限轮次 Agent Loop 调度只读分析工具。
+- **证据层**：检索公开实验文档、返回来源行号，记录实际工具结果；未获得证据时明确提示。
+- **交互层**：独立 Streamlit 页面同时展示原有真实视觉 Demo 和实验助手，支持离线检索和分析记录导出。
+
+视觉质检由既有计算机视觉代码完成；当前 Agent 使用文档和结构化统计，并不直接理解 RGB 视频像素。原有实验结果不等同于 Agent 的实测效果。
+
+```bash
+python -m pip install -r requirements-dashboard.txt
+streamlit run agent_dashboard.py
+```
+
+详见 [Agent 使用与测试说明](AGENT.md)。
+
 ## 使用方法
 
 ### 安装
@@ -104,6 +118,9 @@ python -m unittest discover -s tests -v
 ```text
 inspector.py                       通用 21 关节评测
 dashboard.py                       评测结果查看
+agent_dashboard.py                 视觉 Demo 与实验助手交互界面
+inspection_agent.py                只读 Agent 与工具调用
+evaluate_agent_retrieval.py         离线检索回归评估
 scripts/
   complete_project.py              批量运行和汇总
   run_server_pipeline.py           单片段处理

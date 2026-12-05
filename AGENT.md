@@ -44,3 +44,20 @@ python -m unittest discover -s tests -p test_inspection_agent.py -v
 ```
 
 测试使用模拟模型响应和合成 NPZ，覆盖检索、工具调用、未知工具、文件路径限制、轮次上限及本地诊断。不代表真实模型的任务成功率或真实数据精度。真实 API 和数据的端到端效果需要另行验证。
+
+## 独立交互界面
+
+```bash
+python -m pip install -r requirements-dashboard.txt
+streamlit run agent_dashboard.py
+```
+
+页面保留开盖和 Lego 的真实三维关节对比 GIF、原始实验报告；实验助手标签页支持离线检索或已配置 API 的 LLM 模式、证据展示、调用记录和 JSON 导出。界面默认不接收本地私有 NPZ；本地统计的显式授权入口仍为 CLI。当前模型不直接读取视频像素，不能称为视频 VLM。
+
+## 离线检索回归评估
+
+```bash
+python evaluate_agent_retrieval.py
+```
+
+固定问题集检查公开实验文档中预期证据是否出现在前4条结果中（hit@4）。这只是小规模检索回归检查，不代表真实大模型回答准确率、Agent 任务成功率或泛化效果。模型回答和工具返回的证据分别保留，若未取得证据，界面明确标记未验证。
