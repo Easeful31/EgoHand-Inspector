@@ -5,7 +5,17 @@ Egocentric 3D Hand Trajectory Inspection
 
 EgoHand Inspector 用于检查第一视角手部重建模型的输出。输入为已保存的手部预测和视频时间戳，输出为双手三维轨迹、逐帧差异统计、待复核片段及可视化报告，可用于机器人操作数据的质量检查和三维重建系统的误差排查。
 
-项目以 StableHand RGB 部署结果为主要接入对象，分析时序模型预测与其输入 proposal 的差异。
+项目以 StableHand RGB 部署结果为主要接入对象，分析时序模型预测与其输入 proposal 的差异，并通过 RAG、LangGraph 和视觉语言模型辅助筛选、解释及复核候选帧。
+
+**快速体验**：公开 Demo 和关键词检索无需模型 API 或私有数据。可使用 Docker Compose 启动公开工作台与独立 FastAPI 服务，或在 Python 环境启动 Streamlit。
+
+```bash
+OPENAI_API_KEY= EGOHAND_MODEL= INSTALL_EMBEDDING=0 docker compose -p egohand-inspector-demo up --build -d
+```
+
+默认访问 `http://127.0.0.1:18502`（工作台）和 `http://127.0.0.1:18080/docs`（API 文档）。共享服务器须先确认资源许可与端口可用性，详见 [部署说明](ADVANCED.md#5-docker)。
+
+**实测概览**：两段真实操作视频共446帧、878个共同有效手-帧；两次多模态 Agent 联调11/11次工具调用成功；15道领域问题的混合检索 Hit@4 为80%、MRR@4 为0.6111；轻量 Docker 双服务与浏览器交互已通过验证。各指标的测试条件与限制见下文。
 
 ## Demo
 
@@ -27,7 +37,7 @@ Lego 组装与拆卸
 - **片段筛选与可视化**：按关节差异和偏移变化选出复核位置，生成三维对比图、轨迹视频及满足配对条件的 RGB 拼接预览。
 - **批量处理**：自动发现兼容的推理输出，调用原模型环境完成解码，统一导出 CSV、JSON、图表和 Markdown 报告。
 
-技术栈：Python · NumPy · MANO · Matplotlib · FFmpeg · Streamlit · GitHub Actions
+技术栈：Python · NumPy · MANO · Matplotlib · FFmpeg · BGE-M3 · Qdrant · RRF · LangGraph · OpenAI 兼容 LLM/VLM API · FastAPI · Streamlit · Docker Compose · GitHub Actions
 
 ## 真实数据实验
 
@@ -127,7 +137,7 @@ streamlit run agent_dashboard.py
 streamlit run inspection_workbench.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-详见 [工作台说明](docs/workbench.md)。Docker Compose 默认部署公开工作台及独立 API，已在真实服务器通过镜像构建、双容器启动、双服务健康检查和关键词检索接口验证。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。
+详见 [工作台说明](docs/workbench.md)。Docker Compose 默认部署公开工作台及独立 API，已在真实服务器通过镜像构建、双容器启动、双服务健康检查和关键词检索接口验证。操作者同时确认了容器 API 文档、工作台页面与离线检索的浏览器交互验收。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。完整模型功能在宿主机 Conda 环境验证，未在轻量容器内重复部署。
 
 ## 使用方法
 

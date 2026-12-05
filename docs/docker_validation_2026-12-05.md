@@ -10,6 +10,7 @@
 | GET /health | status=ok；llm_configured=false（预期） |
 | GET /_stcore/health | ok |
 | POST /retrieve | lexical 模式返回4条证据 |
+| 浏览器交互 | 操作者确认 API 文档、公开工作台及离线检索正常 |
 
 构建后发现宿主机 API 端口冲突，保留其他服务，改用空闲端口18082，以 `--no-build` 复用已构建镜像，成功启动两个服务。
 
@@ -21,4 +22,4 @@ curl -fsS http://127.0.0.1:18502/_stcore/health
 curl -fsS http://127.0.0.1:18082/retrieve -H 'Content-Type: application/json' -d '{"query":"开盖 Lego 手腕偏移"}'
 ```
 
-检索来源：EXPERIMENTS.md:L18-L26、L25-L34、L37-L45，README.md:L36-L44。返回包含两段实验完整数值表格，验证当前容器内关键词检索与表格切分功能。该次实测仅覆盖基础部署与检索 API，不代表容器内真实 BGE-M3、LLM、VLM 或浏览器交互已验证。完整 AI 功能此前在宿主机 Conda 环境联调。构建耗时为一次实测，不代表普遍部署性能。
+检索来源：EXPERIMENTS.md:L18-L26、L25-L34、L37-L45，README.md:L36-L44。返回包含两段实验完整数值表格，验证当前容器内关键词检索与表格切分功能。该次实测覆盖基础部署、检索 API 与公开工作台浏览器交互，不代表容器内真实 BGE-M3、LLM、VLM 已验证。完整 AI 功能此前在宿主机 Conda 环境联调。构建耗时为一次实测，不代表普遍部署性能。

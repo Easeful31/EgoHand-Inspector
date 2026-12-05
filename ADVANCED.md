@@ -43,7 +43,7 @@ python vision_review.py "检查候选帧中可能的遮挡" --rgb /path/rgb.png 
 python multimodal_agent.py "检查开盖实验差异较大的候选帧并分析可能原因" --experiment lid --hybrid --allow-send-images-and-stats
 ```
 
-抽帧使用现有 1600×450 RGB/三维拼接视频的零基帧索引，临时图像在调用后删除。即使同一拼接帧，RGB 与三维数据内容仍未独立验证逐帧对齐。开盖实验的自动调度链路已在服务器通过一次真实联调，详见 [实测记录](docs/multimodal_regression_2026-12-05.md)。离线测试仅使用合成数据和模拟模型。
+抽帧使用现有 1600×450 RGB/三维拼接视频的零基帧索引，临时图像在调用后删除。即使同一拼接帧，RGB 与三维数据内容仍未独立验证逐帧对齐。开盖与 Lego 实验的自动调度链路已在服务器分别完成一次真实联调，详见 [实测记录](docs/multimodal_regression_2026-12-05.md)。离线测试仅使用合成数据和模拟模型。
 
 ## 4. API 服务
 
@@ -77,7 +77,7 @@ docker compose -p egohand-inspector-demo down
 
 默认轻量镜像不含 PyTorch 或 Embedding 权重，支持公开演示和关键词检索；如有授权、资源充足，可使用 INSTALL_EMBEDDING=1 重建两服务，首次向量检索会使用独立命名卷缓存模型（不覆盖宿主机个人缓存，但可能重复下载）。配置真实 API 会带来调用费用及本机端口访问风险，不建议在共享主机公开运行带密钥服务。不要使用全局 prune 或修改 Docker 服务配置。详见 [工作台说明](docs/workbench.md)。
 
-2026-12-05 已完成轻量容器基础联调：构建约70秒，双服务正常启动，健康检查通过，关键词检索返回4条证据。实际测试时 API 使用备用端口18082。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。容器浏览器交互及带真实 Embedding、LLM、VLM 的容器运行未验证。
+2026-12-05 已完成轻量容器基础联调：构建约70秒，双服务正常启动，健康检查通过，关键词检索返回4条证据。实际测试时 API 使用备用端口18082。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。操作者确认容器浏览器访问及离线检索正常；带真实 Embedding、LLM、VLM 的容器运行未验证。
 
 ## 6. 验证边界
 
