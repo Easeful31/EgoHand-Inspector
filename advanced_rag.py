@@ -3,7 +3,7 @@ import os
 from functools import lru_cache
 from threading import RLock
 
-from inspection_agent import DOCS, ROOT, retrieve, InspectionTools
+from inspection_agent import ROOT, retrieve, InspectionTools, document_chunks
 
 
 class HybridIndex:
@@ -14,15 +14,9 @@ class HybridIndex:
         self.encode = encode
         self.root = root
         self.lock = RLock()
-        docs = []
-        for name in DOCS:
-            lines = (root / name).read_text(encoding="utf-8").splitlines()
-            for start in range(0, len(lines), 6):
-                end = min(start + 8, len(lines))
-                text = "\n".join(lines[start:end])
-                if text.strip():
-                    docs.append(Document(page_content=text,
-                                         metadata={"source": f"{name}:L{start+1}-L{end}"}))
+        docs = [Document(page_content=record["text"],
+                         metadata={"source": record["source"]})
+                for record in document_chunks(root)]
         vectors = encode([d.page_content for d in docs])
         if not docs or len(vectors) != len(docs) or not len(vectors[0]):
             raise ValueError("invalid document embeddings")

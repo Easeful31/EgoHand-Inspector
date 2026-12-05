@@ -2,7 +2,7 @@
 import json
 from typing import TypedDict
 
-from inspection_agent import SYSTEM, TOOLS, api_chat, InspectionTools
+from inspection_agent import SYSTEM, TOOLS, api_chat, InspectionTools, add_evidence
 
 
 class State(TypedDict):
@@ -49,7 +49,8 @@ def run_graph(question, chat=api_chat, registry=None, max_rounds=6):
             trace.append({"tool": name, "ok": "error" not in result})
             if "error" not in result:
                 if name == "search_experiment_docs":
-                    evidence.extend(h for h in result["hits"] if h not in evidence)
+                    for hit in result["hits"]:
+                        add_evidence(evidence, hit)
                 elif name == "inspect_local_clip":
                     evidence.append(result)
             messages.append({"role": "tool", "tool_call_id": call["id"],
