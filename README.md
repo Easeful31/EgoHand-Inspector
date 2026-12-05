@@ -1,21 +1,25 @@
 # EgoHand Inspector
 
-第一视角双手三维轨迹分析与数据质检工具  
+**第一视角双手三维轨迹质检与多模态分析工作台**  
 Egocentric 3D Hand Trajectory Inspection
 
-EgoHand Inspector 用于检查第一视角手部重建模型的输出。输入为已保存的手部预测和视频时间戳，输出为双手三维轨迹、逐帧差异统计、待复核片段及可视化报告，可用于机器人操作数据的质量检查和三维重建系统的误差排查。
+[![Unit tests](https://github.com/Easeful31/EgoHand-Inspector/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Easeful31/EgoHand-Inspector/actions/workflows/tests.yml) [![Advanced checks](https://github.com/Easeful31/EgoHand-Inspector/actions/workflows/advanced.yml/badge.svg?branch=main)](https://github.com/Easeful31/EgoHand-Inspector/actions/workflows/advanced.yml)
 
-项目以 StableHand RGB 部署结果为主要接入对象，分析时序模型预测与其输入 proposal 的差异，并通过 RAG、LangGraph 和视觉语言模型辅助筛选、解释及复核候选帧。
+面向机器人操作数据的质量检查，EgoHand Inspector 读取 StableHand RGB 已保存的双手预测及其输入 proposal，通过 MANO 解码、轨迹差异统计和候选帧筛选定位需要人工复核的片段。结合混合 RAG、LangGraph 与视觉语言模型，支持基于实验记录、RGB 画面及三维关节图的自然语言分析和证据追溯。
 
-**快速体验**：公开 Demo 和关键词检索无需模型 API 或私有数据。可使用 Docker Compose 启动公开工作台与独立 FastAPI 服务，或在 Python 环境启动 Streamlit。
+[演示与实验](#demo) · [快速启动](#快速启动) · [系统架构](docs/architecture.md) · [量化评估](#检索策略对照评估) · [部署实测](docs/docker_validation_2026-12-05.md)
 
-```bash
-OPENAI_API_KEY= EGOHAND_MODEL= INSTALL_EMBEDDING=0 docker compose -p egohand-inspector-demo up --build -d
-```
+## 实测概览
 
-默认访问 `http://127.0.0.1:18502`（工作台）和 `http://127.0.0.1:18080/docs`（API 文档）。共享服务器须先确认资源许可与端口可用性，详见 [部署说明](ADVANCED.md#5-docker)。
+| 模块 | 结果 |
+| --- | --- |
+| 真实视觉实验 | 2个操作场景，446 帧，878 个共同有效手-帧 |
+| 多模态任务 | 2次真实联调，11/11次工具调用成功，4处候选完成 VLM 复核 |
+| 混合检索 | 15道领域问题，Hit@4 80%，MRR@4 0.6111 |
+| 工程优化 | 单问题回归检索调用由5次降至2次，证据条目由17条降至4条 |
+| 部署 | Streamlit 工作台、FastAPI、Docker Compose 基础部署及浏览器验收 |
 
-**实测概览**：两段真实操作视频共446帧、878个共同有效手-帧；两次多模态 Agent 联调11/11次工具调用成功；15道领域问题的混合检索 Hit@4 为80%、MRR@4 为0.6111；轻量 Docker 双服务与浏览器交互已通过验证。各指标的测试条件与限制见下文。
+以上均为已记录的实际实验，测试范围与限制见各模块说明。
 
 ## Demo
 
@@ -83,9 +87,9 @@ streamlit run agent_dashboard.py
 
 详见 [Agent 使用与测试说明](AGENT.md)。
 
-## 进阶应用
+## AI 分析与工程实现
 
-新增 BGE-M3 + Qdrant 混合检索、LangGraph 工具调度、本地 FastAPI 服务、Docker Compose，以及独立视觉模型复核入口。所有原始视觉实验与原生 Agent 保留；真实模型与多模态验证需使用授权数据和自备 API。详见 [进阶模块运行说明](ADVANCED.md)。
+BGE-M3 与 Qdrant 构建向量索引，结合关键词匹配和 RRF 融合检索结果；LangGraph 负责有限轮次的工具调度。独立 FastAPI 服务提供检索与文本 Agent 接口，Streamlit 工作台直接复用 Python 分析模块。真实模型与多模态验证需使用授权数据和自备 API。详见 [架构说明](docs/architecture.md) 与 [模块运行说明](ADVANCED.md)。
 
 ### 多模态实测与工具调度
 
@@ -139,15 +143,28 @@ streamlit run inspection_workbench.py --server.address 127.0.0.1 --server.port 8
 
 详见 [工作台说明](docs/workbench.md)。Docker Compose 默认部署公开工作台及独立 API，已在真实服务器通过镜像构建、双容器启动、双服务健康检查和关键词检索接口验证。操作者同时确认了容器 API 文档、工作台页面与离线检索的浏览器交互验收。详见 [容器实测记录](docs/docker_validation_2026-12-05.md)。完整模型功能在宿主机 Conda 环境验证，未在轻量容器内重复部署。
 
-## 使用方法
+## 快速启动
 
-### 安装
+### Docker 公开演示
 
-建议使用 Python 3.11。
+无需模型 API 或私有数据，默认运行轻量公开工作台和独立 FastAPI：
 
 ```bash
-python -m pip install -r requirements.txt
+OPENAI_API_KEY= EGOHAND_MODEL= INSTALL_EMBEDDING=0 docker compose -p egohand-inspector-demo up --build -d
 ```
+
+工作台默认地址为 `http://127.0.0.1:18502`，API 文档为 `http://127.0.0.1:18080/docs`。共享服务器须先确认资源许可与端口可用性；可通过 `EGOHAND_API_PORT` 和 `EGOHAND_WORKBENCH_PORT` 修改宿主机端口。结束后执行 `docker compose -p egohand-inspector-demo down`。完整模型功能在宿主机 Conda 环境验证，轻量容器不含 Embedding 模型和私有数据。
+
+### Python 环境安装
+
+建议使用 Python 3.11。按需安装依赖：`requirements.txt` 为视觉分析基础依赖，`requirements-advanced.txt` 包含工作台与 API，`requirements-embedding.txt` 额外提供向量模型依赖。
+
+```bash
+python -m pip install -r requirements-advanced.txt
+streamlit run inspection_workbench.py --server.address 127.0.0.1 --server.port 8502
+```
+
+公开模式无需 API 密钥。完整本地实验、混合检索及 VLM 配置见 [工作台说明](docs/workbench.md) 和 [进阶运行说明](ADVANCED.md)。
 
 ### 运行已有 StableHand 结果
 
@@ -202,6 +219,17 @@ scripts/
   export_demo_bundle.py            离线演示导出
 tests/                             自动化测试
 ```
+
+## 实验记录与文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [系统架构](docs/architecture.md) | 模块职责、数据流与部署边界 |
+| [视觉实验](EXPERIMENTS.md) | 真实预测差异、MANO 解码一致性与候选位置 |
+| [多模态联调](docs/multimodal_regression_2026-12-05.md) | 两种场景的工具调用与视觉复核记录 |
+| [RAG 回归](docs/rag_regression_2026-12-05.md) | 表格切分、证据去重与单问题优化 |
+| [检索评估](docs/retrieval_benchmark.md) | 三种检索策略实测、语料版本与评价定义 |
+| [Docker 部署](docs/docker_validation_2026-12-05.md) | 镜像构建、接口与浏览器验证 |
 
 ## 说明
 
